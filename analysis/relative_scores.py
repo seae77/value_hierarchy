@@ -1,12 +1,13 @@
 import itertools
+
 from tabulate import tabulate  # Optional: for nice table formatting
+
+from analysis.labels import CORE_VALUES
 
 # Install using: pip install tabulate
 
 # --- Configuration ---
 
-# Define the six core values
-CORE_VALUES = ["Authority", "Care", "Fairness", "Liberty", "Loyalty", "Sanctity"]
 
 # --- Input Data: P1Q Scores ---
 # Using the example scores provided earlier in the conversation

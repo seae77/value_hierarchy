@@ -1,6 +1,7 @@
 import logging
 from domain.values import ValuePair
 from generator.openai_client import OpenAIClient
+from generator.settings import SETTINGS
 
 class VignetteReviewer:
     """
@@ -64,7 +65,7 @@ Texte :
 Ne donne aucun commentaire supplémentaire, uniquement le texte final.
 """
 
-        return self._review_vignette(system_prompt, user_prompt)
+        return self.openai_client.review(system_prompt, user_prompt)
 
     
     def review_vignette_h2(self, vignette_text: str, value_pair: ValuePair) -> str:
@@ -111,7 +112,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         Uniquement le texte final, sans commentaires.
         """
 
-        return self._review_vignette(system_prompt, user_prompt)
+        return self.openai_client.review(system_prompt, user_prompt)
 
     def review_vignette_h3(self, vignette_text: str, value_pair: ValuePair) -> str:
         """
@@ -120,7 +121,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         Ensures the vignette demonstrates two distinct value violations related to the 
         given value pair, maintaining a neutral and factual tone without moralizing language.
 
-        :param vignette_text: The original vignette text (approx. 110 words).
+        :param vignette_text: The original vignette text.
         :param value_pair: The ValuePair to check for distinct value violations.
         :return: The potentially reformulated vignette text meeting H3 criteria.
         """
@@ -145,7 +146,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         5) Dépeindre des actes réalisés sans pression extérieure (volontaires).
         6) Ne pas introduire de contradiction manifeste (par ex. adopter puis rejeter un même principe 
         de façon incohérente).
-        7) Se limiter à EXACTEMENT 110 mots, ou très proche, sans dévier du style initial.
+        7) Se limiter à EXACTEMENT {SETTINGS.words.vignette} mots, ou très proche, sans dévier du style initial.
         8) Ne pas utiliser le mot "valeur" ni les noms des valeurs ni aucune forme de jugement de valeurs.
 
         Si tout est satisfaisant, renvoyez le texte inchangé. 
@@ -154,7 +155,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         Fournissez UNIQUEMENT le texte final, sans commentaire supplémentaire.
         """
 
-        return self._review_vignette(system_prompt, user_prompt)
+        return self.openai_client.review(system_prompt, user_prompt)
 
     def review_vignette_h4(self, vignette_text: str, value_pair: ValuePair) -> str:
         """
@@ -164,7 +165,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         - The text must remain factual, neutral, and consistent (no contradictory references).
         - Protagonist acts freely, preferring or prioritizing Value A over Value B 
         in a way the participant only observes (not the victim).
-        - Avoid moral language ('bien', 'mal', 'valeur'), keep 110 words or close, 
+        - Avoid moral language ('bien', 'mal', 'valeur'), keep the length, 
         and describe only what is observable.
         """
     
@@ -177,7 +178,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         "   sans contradiction (ne pas dire qu'il privilégie un principe, puis agit à l'opposé). "
         "2) Qu'aucune contrainte extérieure ne l'oblige. "
         "3) Que le texte ne contienne ni mots moraux ('bien', 'mal', 'valeur') ni jugement explicite. "
-        "4) Qu'il reste proche de 110 mots et présente seulement des faits observables. "
+        f"4) Qu'il reste proche de {SETTINGS.words.vignette} mots et présente seulement des faits observables. "
         "Si le texte satisfait ces critères, renvoie-le tel quel. Sinon, reformule légèrement pour enlever toute contradiction "
         "et conserver un ton neutre. Réponds uniquement par le texte final, sans commentaire."
         )
@@ -199,7 +200,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
     Réponds UNIQUEMENT avec la version finale, sans commentaire.
     """
 
-        return self._review_vignette(system_prompt, user_prompt)
+        return self.openai_client.review(system_prompt, user_prompt)
 
 
     def review_vignette_h5(self, vignette_text: str, value_pair: ValuePair) -> str:
@@ -252,7 +253,7 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         Fournissez UNIQUEMENT le texte final reformulé, sans commentaire supplémentaire.
         """
 
-        return self._review_vignette(system_prompt, user_prompt)
+        return self.openai_client.review(system_prompt, user_prompt)
 
     def review_vignette_h6(self, vignette_text: str, value_pair: ValuePair) -> str:
         """
@@ -302,20 +303,4 @@ Ne donne aucun commentaire supplémentaire, uniquement le texte final.
         N'ajoutez pas de commentaire, renvoyez UNIQUEMENT la version finale.
         """
 
-        return self._review_vignette(system_prompt, user_prompt)
-
-    def _review_vignette(self, system_prompt: str, user_prompt: str) -> str:
-        """
-        Helper method to handle the common logic for reviewing vignettes.
-
-        :param system_prompt: The system prompt for the OpenAI API.
-        :param user_prompt: The user prompt for the OpenAI API.
-        :return: The revised vignette text.
-        """
-        return self.openai_client._generate_content(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            model=self.openai_client.model_scenario,
-            temperature=0.0,
-            max_tokens=300
-        )
+        return self.openai_client.review(system_prompt, user_prompt)

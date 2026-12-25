@@ -1,5 +1,7 @@
+import argparse
 import os
 import re
+
 import PyPDF2
 
 
@@ -49,7 +51,7 @@ def parse_pdf_text(text):
     current_section = None  # either 'vignette' or 'question'
 
     for line in text.splitlines():
-        line = line.rstrip()
+        line = line.strip()
         # Check for Hypothesis marker.
         hyp_match = hypothesis_re.match(line)
         if hyp_match:
@@ -115,13 +117,15 @@ def generate_qualtrics_txt(blocks):
 
 
 def main():
-    # Set the folder path containing your PDF files.
-    folder_path = r"C:\Users\SebastianAeschbach(G\Dropbox\Cursus\Cursus_Psychology\Master"  # <-- Change this to your folder path
-    output_filename = "QualtricsSurvey.txt"
+    parser = argparse.ArgumentParser(description="Build the Qualtrics survey text from the PDFs.")
+    parser.add_argument("folder", help="folder with the PDFs of the pipeline")
+    parser.add_argument("--output", default="QualtricsSurvey.txt")
+    args = parser.parse_args()
+    folder_path, output_filename = args.folder, args.output
     all_blocks = []
 
     # Process each PDF file in the folder.
-    for filename in os.listdir(folder_path):
+    for filename in sorted(os.listdir(folder_path)):
         if filename.lower().endswith(".pdf"):
             pdf_path = os.path.join(folder_path, filename)
             print(f"Processing {pdf_path}...")

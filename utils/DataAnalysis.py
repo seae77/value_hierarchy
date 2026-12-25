@@ -20,6 +20,7 @@ print(df)
 ###############################################################################
 # 2. DEFINE YOUR CORE VALUES & PHASE 1 COLUMNS
 ###############################################################################
+# The order decides which value of a pair receives the answer (section 3): keep it (docs/BACKLOG.md).
 values_list = ["Care", "Fairness", "Sanctity", "Authority", "Loyalty", "Liberty"]
 phase1_cols = [v + "_phase1" for v in values_list]
 

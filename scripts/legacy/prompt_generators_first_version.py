@@ -1,4 +1,4 @@
-# prompts/prompt_generators.py
+# First version of the prompts, replaced by generator/vignette_generator.py; no program uses it.
 
 from domain.values import Value, ValuePair
 from domain.hypothesis_types import HypothesisType

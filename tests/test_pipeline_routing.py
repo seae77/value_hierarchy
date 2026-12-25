@@ -1,30 +1,30 @@
-import types
-import builtins
-
 import pytest
 
-from domain.hypothesis_types import HypothesisType
 from domain.values import Value, ValuePair
 from master_psy import pipeline as pl
 
 
 class DummyOpenAIClient:
-    def __init__(self):
-        self.model_scenario = "test-scenario"
-        self.model_vignette = "test-vignette"
-        self.model_question = "test-question"
+    """Answers with the kind of call; a prompt containing `fail_on` gets no answer."""
 
-    def _generate_content(self, system_prompt, user_prompt, model, temperature, max_tokens):
-        return f"CONTENT[{model}]"
+    def __init__(self, fail_on=None):
+        self.fail_on = fail_on
 
-    def generate_scenario(self, prompt, temperature=0.5, max_tokens=300):
-        return "SCENARIO"
+    def _answer(self, kind, prompt):
+        return "" if self.fail_on and self.fail_on in prompt else kind
 
-    def generate_vignette(self, prompt, temperature=0.0, max_tokens=300):
-        return "VIGNETTE"
+    def generate_scenario(self, prompt):
+        return self._answer("SCENARIO", prompt)
 
-    def generate_question(self, prompt, temperature=0.0, max_tokens=100):
-        return "QUESTION"
+    def generate_vignette(self, prompt):
+        return self._answer("VIGNETTE", prompt)
+
+    def review(self, system_prompt, user_prompt):
+        return "REVIEWED"
+
+    def generate_question(self, prompt):
+        assert "REVIEWED" in prompt
+        return self._answer("QUESTION", prompt)
 
 
 @pytest.fixture
@@ -34,60 +34,53 @@ def dummy_pair():
     return ValuePair(v1, v2)
 
 
-def test_pipeline_routing_handles_hypotheses(monkeypatch, dummy_pair):
-    # Intercept generate_value_pair to only yield one pair to keep test fast
-    monkeypatch.setattr(pl, "generate_value_pair", lambda: [dummy_pair])
+@pytest.fixture
+def run(monkeypatch, tmp_path, dummy_pair):
+    """Runs the pipeline on one pair and returns what it hands to the PDF writer."""
 
-    # Inject dummy OpenAI client and reviewer methods
-    dummy_client = DummyOpenAIClient()
+    def _run(client):
+        saved = []
+        monkeypatch.setattr(pl, "generate_value_pair", lambda: [dummy_pair])
+        monkeypatch.setattr(pl, "OpenAIClient", lambda api_key: client)
+        monkeypatch.setattr(
+            pl, "save_to_pdf", lambda pair, results, output_dir: saved.append((pair, results, output_dir))
+        )
+        monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+        monkeypatch.setenv("LOG_FILE", str(tmp_path / "run.log"))
+        pl.main()
+        return saved
 
-    # Monkeypatch OpenAIClient constructor to return our dummy client
-    monkeypatch.setattr(pl, "OpenAIClient", lambda api_key, model_scenario, model_vignette, model_question: dummy_client)
-
-    # Ensure env api key exists for the test
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-
-    # Capture outputs by monkeypatching save_to_pdf to assert structure
-    recorded = {}
-
-    def fake_save_to_pdf(value_pair, results, output_dir="output"):
-        recorded["pair"] = value_pair
-        recorded["results"] = results
-        recorded["output_dir"] = output_dir
-
-    monkeypatch.setattr(pl, "save_to_pdf", fake_save_to_pdf)
-
-    # Run the main pipeline
-    pl.main()
-
-    # We expect H4 to be skipped; H1, H2, H3, H5, H6 to be present
-    hyp_set = {r["hypothesis"] for r in recorded["results"]}
-    assert "H4" not in hyp_set
-    for h in ["H1", "H2", "H3", "H5", "H6"]:
-        assert h in hyp_set
-
-    # Check H2 stored two questions
-    h2_entry = next(r for r in recorded["results"] if r["hypothesis"] == "H2")
-    assert "questions" in h2_entry and set(h2_entry["questions"].keys()) == {"H2", "H5"}
+    return _run
 
 
-def test_pdf_output_dir_defaults(monkeypatch, dummy_pair):
-    monkeypatch.setattr(pl, "generate_value_pair", lambda: [dummy_pair])
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+def test_pipeline_routing_handles_hypotheses(run, dummy_pair):
+    [(pair, results, _)] = run(DummyOpenAIClient())
 
-    dummy_client = DummyOpenAIClient()
-    monkeypatch.setattr(pl, "OpenAIClient", lambda api_key, model_scenario, model_vignette, model_question: dummy_client)
+    assert pair is dummy_pair
+    # H4 is not generated; H2 carries two questions
+    assert [r["hypothesis"] for r in results] == ["H1", "H2", "H3", "H5", "H6"]
+    assert results[1]["questions"] == {"H2": "QUESTION", "H5": "QUESTION"}
+    assert all(r["question"] == "QUESTION" for r in results if r["hypothesis"] != "H2")
+    assert {r["vignette"] for r in results} == {"VIGNETTE"}
 
-    captured = {}
 
-    def fake_save_to_pdf(value_pair, results, output_dir="output"):
-        captured["output_dir"] = output_dir
+def test_a_failed_question_leaves_out_its_hypothesis_only(run):
+    # Only the question of H6 speaks of the observer's emotion being justified
+    [(_, results, _)] = run(DummyOpenAIClient(fail_on="est justifiée"))
+    assert [r["hypothesis"] for r in results] == ["H1", "H2", "H3", "H5"]
 
-    monkeypatch.setattr(pl, "save_to_pdf", fake_save_to_pdf)
 
-    # Unset OUTPUT_DIR to use default
+def test_a_failed_question_of_two_leaves_out_the_hypothesis(run):
+    # The normative sentence belongs to H5, asked for H2's vignette and for its own
+    [(_, results, _)] = run(DummyOpenAIClient(fail_on="phrase normative très courte"))
+    assert [r["hypothesis"] for r in results] == ["H1", "H3", "H6"]
+
+
+def test_no_scenario_writes_nothing(run):
+    assert run(DummyOpenAIClient(fail_on="court scénario factuel")) == []
+
+
+def test_pdf_output_dir_defaults(run, monkeypatch):
     monkeypatch.delenv("OUTPUT_DIR", raising=False)
-    pl.main()
-
-    assert captured["output_dir"] == "output"
-
+    [(_, _, output_dir)] = run(DummyOpenAIClient())
+    assert output_dir == "output"
