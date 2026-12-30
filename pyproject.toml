@@ -13,6 +13,8 @@ requires-python = ">=3.10"
 dependencies = [
   "openai>=1.0.0",
   "reportlab>=4.0.0",
+  "PyPDF2>=3.0.0",
+  "pandas>=2.1.0",
 ]
 keywords = ["vignette", "openai", "psychology"]
 
@@ -27,7 +29,8 @@ dev = [
 
 # Analysis extras: optional dependencies for scripts under statistical_analysis/
 analysis = [
-  "pandas>=2.1.0",
+  "openpyxl>=3.1.0",
+  "tabulate>=0.9.0",
   "numpy>=1.23.0",
   "statsmodels>=0.14.0",
   "scikit-learn>=1.3.0",
@@ -46,13 +49,12 @@ packages = [
     "analysis",
     "domain",
     "generator",
-    "output",
-    "prompts",
     "utils",
 ]
 
 [tool.setuptools.package-data]
-# No extra data yet
+domain = ["values.json"]
+generator = ["generation.json"]
 
 [tool.black]
 line-length = 100

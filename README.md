@@ -33,8 +33,14 @@ Or run the script directly:
   - `pytest -q`
 
 ## Notes
-- The CLI is a thin wrapper over the original pipeline (now packaged under `master_psy.pipeline`).
-- The repository contains modules under `analysis/`, `domain/`, `generator/`, `output/`, `prompts/`, and `utils/`.
+- Where each decision is made:
+  - which hypotheses are generated, with which review and questions: `STEPS` in `master_psy/pipeline.py`
+  - models, temperatures and text lengths: `generator/generation.json`
+  - the six values and their descriptions: `domain/values.json`
+  - the form of the PDFs: `master_psy/pdf_report.py`, read back by `python -m utils.import_qualtrics FOLDER`
+  - how a question label is read: `analysis/labels.py`, applied to a workbook by `python -m analysis.label_cleaner`
+- `scripts/legacy/` holds the first version of the prompts; no program uses it.
+- Known limits: `docs/BACKLOG.md`.
 - Large/binary files live in `data/` (ignored by Git) and should not be committed.
 
 ## Development

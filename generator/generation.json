@@ -1,0 +1,15 @@
+{
+  "calls": {
+    "scenario": {"model": "gpt-4o", "temperature": 0.5, "max_tokens": 300},
+    "vignette": {"model": "gpt-4o", "temperature": 0.0, "max_tokens": 300},
+    "review": {"model": "gpt-4o", "temperature": 0.0, "max_tokens": 300},
+    "question": {"model": "gpt-4o", "temperature": 0.0, "max_tokens": 100}
+  },
+  "words": {
+    "scenario": 60,
+    "vignette": 110,
+    "story": 120,
+    "question": 20,
+    "normative_sentence": 10
+  }
+}

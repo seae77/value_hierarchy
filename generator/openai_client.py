@@ -1,57 +1,52 @@
 import logging
-from typing import Optional
+
 from openai import OpenAI
+
+from generator.settings import SETTINGS, Call
+
+ROLE = (
+    "Vous êtes ChatGPT. Vous allez produire exactement le texte {text} tel qu'il vous a été demandé, "
+    "en restant neutre et factuel."
+)
 
 
 class OpenAIClient:
-    """Thin wrapper around the OpenAI SDK used by this project.
+    """The four calls of the project: scenario, vignette, review and question.
 
-    Provides convenience methods to generate scenarios, vignettes, and questions
-    with consistent defaults.
+    Each call has its model, temperature and length in `generation.json`. A call
+    returns an empty string on error and logs it.
     """
 
-    def __init__(
-        self,
-        api_key: str,
-        model_scenario: str = "gpt-4",
-        model_vignette: str = "gpt-4",
-        model_question: str = "gpt-4",
-    ) -> None:
-        """Initialize the client with explicit models.
-
-        Args:
-            api_key: OpenAI API key used to authenticate requests.
-            model_scenario: Model name to use for scenario generation.
-            model_vignette: Model name to use for vignette generation.
-            model_question: Model name to use for question generation.
-        """
+    def __init__(self, api_key: str) -> None:
         self.client = OpenAI(api_key=api_key)
-        self.model_scenario = model_scenario
-        self.model_vignette = model_vignette
-        self.model_question = model_question
         self.logger = logging.getLogger(self.__class__.__name__)
 
-    def _generate_content(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        model: str,
-        temperature: float = 0.0,
-        max_tokens: int = 300,
-    ) -> str:
-        """Base method for generating content using Chat Completions.
+    def generate_scenario(self, prompt: str) -> str:
+        """Generate a single scenario text from a user-provided prompt."""
+        return self._generate(SETTINGS.scenario, ROLE.format(text="du scénario"), prompt)
 
-        Returns an empty string on error and logs the exception.
-        """
+    def generate_vignette(self, prompt: str) -> str:
+        """Generate the final combined vignette text from a user-provided prompt."""
+        return self._generate(SETTINGS.vignette, ROLE.format(text="de la vignette"), prompt)
+
+    def generate_question(self, prompt: str) -> str:
+        """Generate the final question text from a user-provided question prompt."""
+        return self._generate(SETTINGS.question, ROLE.format(text="de la question"), prompt)
+
+    def review(self, system_prompt: str, user_prompt: str) -> str:
+        """Return the vignette as checked, and reworded where needed, by the reviewer's prompts."""
+        return self._generate(SETTINGS.review, system_prompt, user_prompt)
+
+    def _generate(self, call: Call, system_prompt: str, user_prompt: str) -> str:
         try:
             response = self.client.chat.completions.create(
-                model=model,
+                model=call.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                temperature=temperature,
-                max_tokens=max_tokens,
+                temperature=call.temperature,
+                max_tokens=call.max_tokens,
             )
             content = response.choices[0].message.content.strip()
             self.logger.debug(f"Generated content:\n{content}")
@@ -59,60 +54,3 @@ class OpenAIClient:
         except Exception as e:
             self.logger.error(f"OpenAI error: {e}")
             return ""
-
-    def generate_scenario(
-        self,
-        prompt: str,
-        temperature: float = 0.5,
-        max_tokens: int = 300,
-    ) -> str:
-        """Generate a single scenario text from a user-provided prompt."""
-        system_prompt = (
-            "Vous êtes ChatGPT. Vous allez produire exactement le texte du scénario tel qu'il vous a été demandé, "
-            "en restant neutre et factuel."
-        )
-        return self._generate_content(
-            system_prompt=system_prompt,
-            user_prompt=prompt,
-            model=self.model_scenario,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
-
-    def generate_vignette(
-        self,
-        prompt: str,
-        temperature: float = 0.0,
-        max_tokens: int = 300,
-    ) -> str:
-        """Generate the final combined vignette text from a user-provided prompt."""
-        system_prompt = (
-            "Vous êtes ChatGPT. Vous allez produire exactement le texte de la vignette tel qu'il vous a été demandé, "
-            "en restant neutre et factuel."
-        )
-        return self._generate_content(
-            system_prompt=system_prompt,
-            user_prompt=prompt,
-            model=self.model_vignette,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
-
-    def generate_question(
-        self,
-        prompt: str,
-        temperature: float = 0.0,
-        max_tokens: int = 100,
-    ) -> str:
-        """Generate the final question text from a user-provided question prompt."""
-        system_prompt = (
-            "Vous êtes ChatGPT. Vous allez produire exactement le texte de la question tel qu'il vous a été demandé, "
-            "en restant neutre et factuel."
-        )
-        return self._generate_content(
-            system_prompt=system_prompt,
-            user_prompt=prompt,
-            model=self.model_question,
-            temperature=temperature,
-            max_tokens=max_tokens,
-        )
