@@ -10,11 +10,15 @@ ROLE = (
 )
 
 
+class ModelCallError(RuntimeError):
+    """The model gave no text: the call failed or its answer was empty."""
+
+
 class OpenAIClient:
     """The four calls of the project: scenario, vignette, review and question.
 
     Each call has its model, temperature and length in `generation.json`. A call
-    returns an empty string on error and logs it.
+    that fails, or is answered without a text, raises ModelCallError.
     """
 
     def __init__(self, api_key: str) -> None:
@@ -48,9 +52,10 @@ class OpenAIClient:
                 temperature=call.temperature,
                 max_tokens=call.max_tokens,
             )
-            content = response.choices[0].message.content.strip()
-            self.logger.debug(f"Generated content:\n{content}")
-            return content
+            content = (response.choices[0].message.content or "").strip()
         except Exception as e:
-            self.logger.error(f"OpenAI error: {e}")
-            return ""
+            raise ModelCallError(f"{call.model}: {type(e).__name__}: {e}") from e
+        if not content:
+            raise ModelCallError(f"{call.model}: empty answer")
+        self.logger.debug(f"Generated content:\n{content}")
+        return content

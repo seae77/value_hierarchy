@@ -1,11 +1,11 @@
 import logging
 import os
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List
 
 from domain.hypothesis_types import HypothesisType
 from domain.values import ValuePair, generate_value_pair
-from generator.openai_client import OpenAIClient
+from generator.openai_client import ModelCallError, OpenAIClient
 from generator.vignette_generator import (
     combine_scenarios_prompt,
     generate_question_prompt_h1,
@@ -65,27 +65,29 @@ class PairStudy:
 
     def results(self) -> List[dict]:
         """One entry per hypothesis whose texts were all generated; the others are logged."""
-        scenario_a = self.client.generate_scenario(generate_single_scenario_prompt(self.pair.value1))
-        scenario_b = self.client.generate_scenario(generate_single_scenario_prompt(self.pair.value2))
-        logger.debug(f"scenarios ({self.name}):\n{scenario_a}\n{scenario_b}")
-        if not scenario_a or not scenario_b:
-            logger.error("Could not generate valid single scenarios for the pair, skipping.")
+        try:
+            scenario_a, scenario_b = (
+                self.client.generate_scenario(generate_single_scenario_prompt(value))
+                for value in (self.pair.value1, self.pair.value2)
+            )
+        except ModelCallError as e:
+            logger.error(f"{self.name}: no scenario, pair skipped: {e}")
             return []
+        logger.debug(f"scenarios ({self.name}):\n{scenario_a}\n{scenario_b}")
 
-        entries = (self._entry(hypothesis, scenario_a, scenario_b) for hypothesis in STEPS)
-        return [entry for entry in entries if entry]
+        entries = []
+        for hypothesis in STEPS:
+            try:
+                entries.append(self._entry(hypothesis, scenario_a, scenario_b))
+            except ModelCallError as e:
+                logger.error(f"{self.name}: {hypothesis.value} left out: {e}")
+        return entries
 
-    def _entry(
-        self, hypothesis: HypothesisType, scenario_a: str, scenario_b: str
-    ) -> Optional[dict]:
+    def _entry(self, hypothesis: HypothesisType, scenario_a: str, scenario_b: str) -> dict:
         steps = STEPS[hypothesis]
         vignette = self.client.generate_vignette(
             combine_scenarios_prompt(scenario_a, scenario_b, hypothesis, self.pair)
         )
-        if not vignette:
-            logger.error(f"Error generating combined vignette for {hypothesis.value}")
-            return None
-
         reviewed = steps.review(self.reviewer, vignette, self.pair)
         logger.debug(f"reviewed_vignette ({hypothesis.value}, {self.name}):\n{reviewed}")
 
@@ -93,10 +95,6 @@ class PairStudy:
             label: self.client.generate_question(prompt(reviewed, self.pair))
             for label, prompt in steps.questions.items()
         }
-        missing = [label for label, question in questions.items() if not question]
-        if missing:
-            logger.error(f"Error generating question {missing} for {hypothesis.value}")
-            return None
 
         entry = {"hypothesis": hypothesis.value, "vignette": vignette}
         if len(questions) == 1:
