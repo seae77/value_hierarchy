@@ -1,17 +1,20 @@
 import pytest
 
 from domain.values import Value, ValuePair
+from generator.openai_client import ModelCallError
 from master_psy import pipeline as pl
 
 
 class DummyOpenAIClient:
-    """Answers with the kind of call; a prompt containing `fail_on` gets no answer."""
+    """Answers with the kind of call; the call with a prompt containing `fail_on` fails."""
 
     def __init__(self, fail_on=None):
         self.fail_on = fail_on
 
     def _answer(self, kind, prompt):
-        return "" if self.fail_on and self.fail_on in prompt else kind
+        if self.fail_on and self.fail_on in prompt:
+            raise ModelCallError("no answer")
+        return kind
 
     def generate_scenario(self, prompt):
         return self._answer("SCENARIO", prompt)
@@ -20,7 +23,7 @@ class DummyOpenAIClient:
         return self._answer("VIGNETTE", prompt)
 
     def review(self, system_prompt, user_prompt):
-        return "REVIEWED"
+        return self._answer("REVIEWED", system_prompt)
 
     def generate_question(self, prompt):
         assert "REVIEWED" in prompt
@@ -74,6 +77,11 @@ def test_a_failed_question_of_two_leaves_out_the_hypothesis(run):
     # The normative sentence belongs to H5, asked for H2's vignette and for its own
     [(_, results, _)] = run(DummyOpenAIClient(fail_on="phrase normative très courte"))
     assert [r["hypothesis"] for r in results] == ["H1", "H3", "H6"]
+
+
+def test_a_failed_review_leaves_out_its_hypothesis_only(run):
+    [(_, results, _)] = run(DummyOpenAIClient(fail_on="l'Hypothèse 6 (H6)"))
+    assert [r["hypothesis"] for r in results] == ["H1", "H2", "H3", "H5"]
 
 
 def test_no_scenario_writes_nothing(run):
